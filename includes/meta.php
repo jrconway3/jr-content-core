@@ -142,7 +142,7 @@ function jr_content_core_register_meta() {
 		)
 	);
 
-	$playlist_string_keys = array( 'yt_playlist_id', 'yt_thumbnail_url', 'yt_published_at', 'yt_import_source' );
+	$playlist_string_keys = array( 'yt_playlist_id', 'yt_thumbnail_url', 'yt_published_at', 'yt_import_source', 'last_video_added' );
 	foreach ( $playlist_string_keys as $key ) {
 		jr_content_core_register_single_meta( array( 'playlist' ), $key, $simple_string_args );
 	}

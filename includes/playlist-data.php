@@ -2,7 +2,7 @@
 /**
  * Playlist frontend data providers.
  *
- * Registers `jr_home_playlists` and `jr_sidebar_playlist` filters so the
+ * Registers `jr_home_playlists`, `jr_sidebar_playlist` and `jr_playlist_page` filters so the
  * active theme can pull structured playlist/video data into its template
  * context without depending on any specific theme implementation.
  *
@@ -17,12 +17,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 add_filter( 'jr_home_playlists', 'jr_content_core_home_playlists', 10, 0 );
 add_filter( 'jr_sidebar_playlist', 'jr_content_core_sidebar_playlist', 10, 0 );
+add_filter( 'jr_playlist_page', 'jr_content_core_playlist_page', 10, 2 );
 
 /**
  * Returns the home-page playlists array for the `jr_home_playlists` filter.
  *
  * Override mode (jr_pinned_playlist_ids set): returns exactly those IDs in order.
- * Default mode: returns the 3 most recent published playlists.
+ * Default mode: returns the 3 playlists with the most recently published videos.
  *
  * @return array
  */
@@ -46,7 +47,8 @@ function jr_content_core_home_playlists() {
 			array(
 				'post_type'      => 'playlist',
 				'posts_per_page' => 3,
-				'orderby'        => 'date',
+				'meta_key'       => 'last_video_added',
+				'orderby'        => 'meta_value',
 				'order'          => 'DESC',
 				'post_status'    => 'publish',
 			)
@@ -162,6 +164,9 @@ function jr_content_core_sidebar_playlist() {
 			array(
 				'post_type'      => 'playlist',
 				'posts_per_page' => 1,
+				'meta_key'       => 'last_video_added',
+				'orderby'        => 'meta_value',
+				'order'          => 'DESC',
 				'post_status'    => 'publish',
 			)
 		);
@@ -198,6 +203,47 @@ function jr_content_core_sidebar_playlist() {
 		'type'           => 'playlist',
 		'permalink'      => get_permalink( $playlist_id ),
 		'yt_video_count' => (int) get_post_meta( $playlist_id, 'yt_video_count', true ),
+		'videos'         => array_map( 'jr_content_core_format_video', $video_posts ),
+	);
+}
+
+/**
+ * Returns the single playlist page data for the `jr_playlist_page` filter.
+ *
+ * Videos are listed oldest first so a series reads in watch order.
+ *
+ * @param array|null $data        Value passed through the filter.
+ * @param int        $playlist_id Playlist post ID.
+ * @return array|null
+ */
+function jr_content_core_playlist_page( $data, $playlist_id ) {
+	$playlist_id = absint( $playlist_id );
+	if ( 'playlist' !== get_post_type( $playlist_id ) ) {
+		return $data;
+	}
+
+	$video_posts = get_posts(
+		array(
+			'post_type'              => 'video',
+			'posts_per_page'         => -1,
+			'orderby'                => array(
+				'date' => 'ASC',
+				'ID'   => 'ASC',
+			),
+			'post_status'            => 'publish',
+			'update_post_term_cache' => false,
+			'meta_query'             => array(
+				array(
+					'key'   => 'wp_playlist_id',
+					'value' => $playlist_id,
+				),
+			),
+		)
+	);
+
+	return array(
+		'yt_playlist_id' => get_post_meta( $playlist_id, 'yt_playlist_id', true ),
+		'yt_video_count' => count( $video_posts ),
 		'videos'         => array_map( 'jr_content_core_format_video', $video_posts ),
 	);
 }
